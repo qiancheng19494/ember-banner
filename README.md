@@ -1,8 +1,8 @@
 # 🔥 Ember Banner
 
 [![make.fun](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600.svg)](https://make.fun)
-[![rank](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600/rank/qiancheng19494/ember-banner.svg)](https://make.fun)
-[![reward](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600/reward/qiancheng19494/ember-banner.svg)](https://make.fun)
+[![rank](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600/qiancheng19494/ember-banner/rank.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600)
+[![reward](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600/qiancheng19494/ember-banner/reward.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600)
 
 A turn-based tactics game in a single offline HTML file. The old kingdom is
 ash, but its banner still burns: lead four companions through **three
