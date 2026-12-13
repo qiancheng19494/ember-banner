@@ -1,0 +1,109 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Ember Banner — Turn-Based Tactics</title>
+<style>
+*{box-sizing:border-box;margin:0}body{background:#0b0e1a;color:#e8e4d8;font-family:Georgia,serif;display:flex;flex-direction:column;align-items:center;min-height:100vh;padding:14px}
+h1{font-size:30px;letter-spacing:3px;color:#ffb347;text-shadow:0 0 18px #ff7b0033}h1 span{color:#7fd4ff}
+#sub{color:#9aa3b8;font-size:13px;margin:2px 0 10px;letter-spacing:1px}
+#wrap{display:flex;gap:14px;align-items:flex-start}
+#board{display:grid;grid-template-columns:repeat(10,58px);grid-template-rows:repeat(8,58px);gap:3px;background:#141a2e;padding:8px;border-radius:12px;border:1px solid #2a3352;box-shadow:0 10px 40px #000a}
+.cell{border-radius:7px;position:relative;cursor:pointer;transition:filter .12s}
+.cell:hover{filter:brightness(1.25)}
+.plain{background:linear-gradient(145deg,#2e4a2f,#243d27)}.forest{background:linear-gradient(145deg,#1d3a24,#152c1b)}
+.hill{background:linear-gradient(145deg,#5a4a33,#463a28)}.water{background:linear-gradient(145deg,#1c3d5a,#14304a)}
+.terr{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:22px;opacity:.55;pointer-events:none}
+.move{box-shadow:inset 0 0 0 3px #7fd4ffcc;background-blend-mode:screen}.move::after{content:'';position:absolute;inset:0;background:#7fd4ff33;border-radius:7px}
+.atk{box-shadow:inset 0 0 0 3px #ff5a5acc}.atk::after{content:'';position:absolute;inset:0;background:#ff5a5a33;border-radius:7px}
+.sel{box-shadow:inset 0 0 0 3px #ffd76a,0 0 14px #ffd76a88}
+.unit{position:absolute;inset:4px;border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:24px;z-index:2;pointer-events:none;border:2px solid}
+.p{background:linear-gradient(160deg,#274b73,#1a3350);border-color:#7fd4ff}.e{background:linear-gradient(160deg,#6e2a2a,#4c1d1d);border-color:#ff8a7a}
+.unit.done{filter:grayscale(.8) brightness(.65)}
+.hp{width:86%;height:5px;background:#000a;border-radius:3px;margin-top:2px}.hp i{display:block;height:100%;background:#7ee787;border-radius:3px}
+.hp i.low{background:#ff5a5a}.hpnum{font-size:10px;color:#fff;text-shadow:0 1px 2px #000;font-family:monospace}
+#side{width:250px;background:#121830;border:1px solid #2a3352;border-radius:12px;padding:14px}
+#side h2{font-size:16px;color:#ffb347;margin-bottom:6px}#info{font-size:13.5px;line-height:1.55;min-height:96px;color:#cfd6e8}
+#turn{font-size:15px;margin:8px 0;color:#7fd4ff}
+button{background:linear-gradient(180deg,#b85c14,#8f4308);color:#fff;border:1px solid #ffb347;border-radius:8px;padding:10px 14px;font-size:15px;cursor:pointer;width:100%;font-family:inherit}
+button:hover{filter:brightness(1.2)}button:disabled{opacity:.45;cursor:default}
+#log{font-size:12px;color:#9aa3b8;height:118px;overflow:hidden;margin-top:10px;line-height:1.5}
+#overlay{position:fixed;inset:0;background:#05070fd9;display:none;align-items:center;justify-content:center;z-index:9}
+#card{text-align:center;background:#141a2e;border:1px solid #ffb347;border-radius:16px;padding:36px 48px}
+#card h2{font-size:34px;color:#ffb347;margin-bottom:8px}#card p{color:#cfd6e8;margin-bottom:18px}
+.keys{font-size:11.5px;color:#77809a;margin-top:10px;line-height:1.6}
+.dmg{position:absolute;z-index:5;font-weight:bold;color:#ffd76a;text-shadow:0 2px 4px #000;animation:rise 1s forwards;pointer-events:none;font-size:19px}
+@keyframes rise{to{transform:translateY(-34px);opacity:0}}
+</style></head><body>
+<h1>EMBER <span>BANNER</span></h1><div id="sub">⚔ Turn-based tactics · command the Ember Company · 3 battles ⚔</div>
+<div id="wrap"><div id="board"></div>
+<div id="side"><h2 id="battle">Battle 1 — The Ford</h2><div id="turn">Your turn</div><div id="info">Click a blue unit to see its move and attack range. Forests 🌲 and hills ⛰ grant +2 defense. Water 🌊 is impassable.</div>
+<button id="end">End Turn ⏭</button><div id="log"></div>
+<div class="keys">Mouse: select / move / attack<br>Keys: Tab next unit · E end turn · R restart<br>Archer & Mage strike from range 2–3.<br>Defeat every enemy to win the battle.</div></div></div>
+<div id="overlay"><div id="card"><h2 id="ovt"></h2><p id="ovp"></p><button id="ovb" style="width:auto;padding:10px 26px"></button></div></div>
+<script>
+const W=10,H=8,board=document.getElementById('board'),info=document.getElementById('info'),logEl=document.getElementById('log'),turnEl=document.getElementById('turn');
+const CLS={Knight:{i:'🛡️',hp:26,mv:3,rg:[1,1],atk:9,def:3},Archer:{i:'🏹',hp:17,mv:3,rg:[2,3],atk:8,def:1},Mage:{i:'🔮',hp:15,mv:3,rg:[2,3],atk:11,def:0},Cleric:{i:'✨',hp:18,mv:3,rg:[1,2],atk:5,def:1,heal:9},Brute:{i:'👹',hp:28,mv:3,rg:[1,1],atk:10,def:2},Raider:{i:'🗡️',hp:19,mv:4,rg:[1,1],atk:8,def:1},Hexer:{i:'🧙',hp:16,mv:3,rg:[2,3],atk:10,def:0},Wolf:{i:'🐺',hp:16,mv:5,rg:[1,1],atk:7,def:0}};
+const MAPS=[
+{name:'Battle 1 — The Ford',terr:{'4,2':'water','4,3':'water','4,4':'water','4,5':'water','2,2':'forest','7,5':'forest','7,1':'hill','2,6':'forest','6,3':'forest'},p:[['Knight',1,3],['Archer',0,2],['Mage',0,5],['Cleric',1,5]],e:[['Raider',8,2],['Brute',9,4],['Wolf',8,6],['Hexer',9,1]]},
+{name:'Battle 2 — Pine Ambush',terr:{'3,1':'forest','3,2':'forest','6,5':'forest','6,6':'forest','5,3':'hill','5,4':'hill','2,5':'forest','7,2':'forest','4,6':'water','4,7':'water'},p:[['Knight',1,4],['Archer',0,3],['Mage',0,6],['Cleric',1,6]],e:[['Wolf',7,3],['Wolf',7,5],['Raider',8,4],['Hexer',9,2],['Brute',9,6]]},
+{name:'Battle 3 — Ember Keep',terr:{'5,0':'hill','5,7':'hill','4,3':'forest','4,4':'forest','6,3':'water','6,4':'water','2,1':'forest','2,6':'forest','7,1':'hill','7,6':'hill'},p:[['Knight',1,3],['Archer',0,2],['Mage',0,5],['Cleric',1,5]],e:[['Brute',8,3],['Brute',8,4],['Hexer',9,1],['Hexer',9,6],['Raider',7,0],['Wolf',7,7]]}];
+let battle=0,units=[],terr={},sel=null,phase='player',round=1,idc=0;
+const key=(x,y)=>x+','+y,dist=(a,b)=>Math.abs(a.x-b.x)+Math.abs(a.y-b.y),at=(x,y)=>units.find(u=>u.hp>0&&u.x===x&&u.y===y);
+function log(m){logEl.innerHTML=m+'<br>'+logEl.innerHTML}
+let AC;function beep(f,d=.12,t='sine'){try{AC=AC||new(window.AudioContext||webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.type=t;o.frequency.value=f;g.gain.setValueAtTime(.12,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+d);o.connect(g).connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+function load(b){battle=b;const m=MAPS[b];terr=m.terr;units=[];round=1;phase='player';sel=null;
+ document.getElementById('battle').textContent=m.name;
+ m.p.forEach(([c,x,y])=>units.push(mk(c,x,y,'p')));m.e.forEach(([c,x,y])=>units.push(mk(c,x,y,'e')));
+ log('— '+m.name+' begins —');render()}
+function mk(c,x,y,side){const s=CLS[c];return{id:idc++,cls:c,x,y,side,hp:s.hp,max:s.hp,...s,done:false,moved:false}}
+function reach(u){const seen={[key(u.x,u.y)]:0},q=[[u.x,u.y,0]],out=[];while(q.length){const[x,y,d]=q.shift();if(d>0)out.push([x,y]);if(d===u.mv)continue;
+ for(const[dx,dy]of[[1,0],[-1,0],[0,1],[0,-1]]){const nx=x+dx,ny=y+dy,k=key(nx,ny);if(nx<0||ny<0||nx>=W||ny>=H||k in seen)continue;if(terr[k]==='water')continue;const o=at(nx,ny);if(o&&o.side!==u.side)continue;seen[k]=d+1;if(!o)q.push([nx,ny,d+1]);else q.push([nx,ny,d+1])}}return out.filter(([x,y])=>!at(x,y))}
+function targets(u){return units.filter(v=>v.hp>0&&v.side!==u.side&&dist(u,v)>=u.rg[0]&&dist(u,v)<=u.rg[1])}
+function render(){board.innerHTML='';const mv=sel&&!sel.moved?reach(sel):[],tg=sel?targets(sel):[];
+ turnEl.textContent=(phase==='player'?'🟦 Your turn':'🟥 Enemy turn')+' · Round '+round+' · Foes left: '+units.filter(u=>u.side==='e'&&u.hp>0).length;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const c=document.createElement('div'),t=terr[key(x,y)]||'plain';c.className='cell '+t;
+  if(mv.some(([a,b])=>a===x&&b===y))c.classList.add('move');
+  const u=at(x,y);if(u&&tg.includes(u))c.classList.add('atk');if(sel&&u===sel)c.classList.add('sel');
+  const icon={forest:'🌲',hill:'⛰️',water:'🌊'}[t];if(icon)c.innerHTML='<div class="terr">'+icon+'</div>';
+  if(u){const d=document.createElement('div');d.className='unit '+u.side+(u.done?' done':'');
+   d.innerHTML=u.i+'<div class="hp"><i class="'+(u.hp/u.max<.35?'low':'')+'" style="width:'+Math.max(0,u.hp/u.max*100)+'%"></i></div><div class="hpnum">'+u.hp+'/'+u.max+'</div>';c.appendChild(d)}
+  c.onclick=()=>click(x,y);board.appendChild(c)}
+ document.getElementById('end').disabled=phase!=='player'}
+function describe(u){info.innerHTML='<b>'+u.i+' '+u.cls+'</b> '+(u.side==='p'?'(yours)':'(enemy)')+'<br>HP '+u.hp+'/'+u.max+' · Move '+u.mv+' · Range '+u.rg[0]+'–'+u.rg[1]+'<br>Attack '+u.atk+' · Defense '+u.def+(u.heal?'<br>Heals an ally for '+u.heal+' instead of attacking an adjacent friend.':'')+(terr[key(u.x,u.y)]==='forest'||terr[key(u.x,u.y)]==='hill'?'<br>🛡 Terrain bonus: +2 defense here.':'')}
+function float(x,y,txt,color){const c=board.children[y*W+x],s=document.createElement('span');s.className='dmg';s.textContent=txt;s.style.color=color||'#ffd76a';s.style.left='14px';s.style.top='6px';c.appendChild(s);setTimeout(()=>s.remove(),1000)}
+function strike(a,d){const bonus=(terr[key(d.x,d.y)]==='forest'||terr[key(d.x,d.y)]==='hill')?2:0;
+ const dmg=Math.max(1,a.atk-d.def-bonus+Math.floor(Math.random()*3)-1);d.hp-=dmg;beep(a.side==='p'?520:220,.15,'square');float(d.x,d.y,'-'+dmg);
+ log(a.i+' '+a.cls+' hits '+d.i+' '+d.cls+' for '+dmg+(d.hp<=0?' — defeated! ☠️':''));
+ if(d.hp>0&&dist(a,d)>=d.rg[0]&&dist(a,d)<=d.rg[1]){const cd=Math.max(1,Math.floor((d.atk-a.def)/2));a.hp-=cd;float(a.x,a.y,'-'+cd,'#ff8a7a');log('↩ '+d.cls+' counters for '+cd+(a.hp<=0?' — '+a.cls+' falls!':''))}}
+function click(x,y){if(phase!=='player')return;const u=at(x,y);
+ if(sel&&u&&u.side==='e'&&targets(sel).includes(u)){strike(sel,u);sel.done=true;sel=null;after();return}
+ if(sel&&u&&u.side==='p'&&u!==sel&&sel.heal&&dist(sel,u)<=2){u.hp=Math.min(u.max,u.hp+sel.heal);float(u.x,u.y,'+'+sel.heal,'#7ee787');beep(880,.2);log('✨ Cleric heals '+u.cls+' for '+sel.heal);sel.done=true;sel=null;after();return}
+ if(sel&&!sel.moved&&!u&&reach(sel).some(([a,b])=>a===x&&b===y)){sel.x=x;sel.y=y;sel.moved=true;beep(340,.08);describe(sel);render();return}
+ if(u){describe(u);sel=(u.side==='p'&&!u.done)?u:null;if(sel)beep(660,.06);render()}}
+function after(){render();if(checkEnd())return;
+ if(units.filter(u=>u.side==='p'&&u.hp>0).every(u=>u.done))endTurn()}
+function checkEnd(){const e=units.some(u=>u.side==='e'&&u.hp>0),p=units.some(u=>u.side==='p'&&u.hp>0);
+ if(!e){beep(784,.3);setTimeout(()=>beep(1046,.4),180);
+  if(battle<2)show('🏆 Victory!',MAPS[battle].name+' is won. The Ember Company marches on.','Next Battle ▶',()=>load(battle+1));
+  else show('👑 Campaign Won!','All three battles won in '+round+' rounds. The Ember Banner flies over the keep!','Play Again ↻',()=>load(0));return true}
+ if(!p){show('☠️ Defeat','The Ember Company has fallen. Regroup and try again, commander.','Retry Battle ↻',()=>load(battle));return true}return false}
+function show(t,p,b,fn){document.getElementById('ovt').textContent=t;document.getElementById('ovp').textContent=p;const btn=document.getElementById('ovb');btn.textContent=b;document.getElementById('overlay').style.display='flex';btn.onclick=()=>{document.getElementById('overlay').style.display='none';fn()}}
+function endTurn(){if(phase!=='player')return;phase='enemy';sel=null;render();log('— Enemy turn —');
+ const foes=units.filter(u=>u.side==='e'&&u.hp>0);let i=0;
+ (function step(){if(checkEnd())return;if(i>=foes.length){phase='player';round++;units.forEach(u=>{u.done=false;u.moved=false});log('— Round '+round+': your turn —');render();return}
+  const f=foes[i++];if(f.hp<=0)return step();
+  let tg=targets(f);
+  if(!tg.length){const spots=reach(f).concat([[f.x,f.y]]);let best=null,bs=1e9;
+   for(const[x,y]of spots){const probe={...f,x,y};const canHit=units.some(v=>v.side==='p'&&v.hp>0&&dist(probe,v)>=f.rg[0]&&dist(probe,v)<=f.rg[1]);
+    const nearest=Math.min(...units.filter(v=>v.side==='p'&&v.hp>0).map(v=>dist(probe,v)));
+    const score=(canHit?0:100)+nearest;if(score<bs){bs=score;best=[x,y]}}
+   if(best){f.x=best[0];f.y=best[1]}tg=targets(f)}
+  if(tg.length){tg.sort((a,b)=>a.hp-b.hp);strike(f,tg[0])}
+  render();setTimeout(step,650)})()}
+document.getElementById('end').onclick=endTurn;
+document.addEventListener('keydown',e=>{if(e.key==='e'||e.key==='E')endTurn();
+ if(e.key==='r'||e.key==='R')load(battle);
+ if(e.key==='Tab'){e.preventDefault();const ready=units.filter(u=>u.side==='p'&&u.hp>0&&!u.done);if(ready.length){sel=ready[(ready.indexOf(sel)+1)%ready.length];describe(sel);render()}}});
+load(0);
+const demo=new URLSearchParams(location.search).get('demo');
+if(demo==='2'){const k=units[0];k.x=3;k.y=3;sel=k;describe(k);render()}
+if(demo==='3'){units[4].hp=9;units[0].hp=18;const a=units[1];a.x=5;a.y=2;sel=a;describe(a);log('🏹 Archer hits 🗡️ Raider for 7');log('🛡️ Knight advances to the ford');render()}
+if(demo==='4'){load(2);units[6].hp=14;const m=units[2];m.x=3;m.y=4;sel=m;describe(m);log('🔮 Mage scorches 👹 Brute for 12');render()}
+</script></body></html>
